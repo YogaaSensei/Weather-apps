@@ -5,62 +5,65 @@ const FORECAST_ENDPOINT = "https://api.open-meteo.com/v1/forecast";
 const DEFAULT_TIMEOUT_MS = 10000;
 
 export async function fetchJsonWithTimeout(
-    url, { source = "API", signal, timeoutMs = DEFAULT_TIMEOUT_MS } = {}
+  url,
+  { source = "API", signal, timeoutMs = DEFAULT_TIMEOUT_MS } = {},
 ) {
-    if (signal?.aborted) {
-        const canceledError = new DOMException("Request Cancelled.", "AbortError");
-        canceledError.isCanceled = true;
-        throw canceledError;
+  if (signal?.aborted) {
+    const canceledError = new DOMException("Request Cancelled.", "AbortError");
+    canceledError.isCanceled = true;
+    throw canceledError;
+  }
+
+  const controller = new AbortController();
+  let didTimeout = false;
+
+  const onExternalAbort = () => controller.abort();
+  signal?.addEventListener("abort", onExternalAbort, { once: true });
+
+  const timeoutId = setTimeout(() => {
+    didTimeout = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const startTime = performance.now();
+
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    const durationMs = Math.round(performance.now() - startTime);
+
+    // fetch tidak melempar error pada status HTTP 4xx atau 5xx
+    if (!response.ok) {
+      recordRequestLog({
+        source,
+        statusText: `HTTP ${response.status}`,
+        statusKind: "Error",
+        durationMs,
+        detail: response.statusText || "Server respons failed",
+      });
+      const httpError = new Error(
+        `Return server status HTTP ${response.status}.`,
+      );
+      httpError.isLogged = true;
+      throw httpError;
     }
 
-    const controller = new AbortController();
-    let didTimeout = false
+    const data = await response.json();
+    recordRequestLog({
+      source,
+      statusText: `HTTP ${response.status}`,
+      statusKind: "ok",
+      durationMs,
+      detail: "data received",
+    });
 
-    const onExternalAbort = () => controller.abort();
-    signal?.addEventListener("abort", onExternalAbort, { once: true });
+    return data;
+  } catch (error) {
+    if (error.isLogged) {
+      throw error;
+    }
+    const durationMs = Math.round(performance.now() - startTime);
 
-    const timeoutId =setTimeout(() => {
-        didTimeout = true;
-        controller.abort();
-    }, timeoutMs);
-
-    const startTime = performance.now();
-
-    try{
-        const response = await fetch(url, { signal: controller.signal });
-        const durationMs = Math.round(performance.now() - startTime);
-
-        // fetch tidak melempar error pada status HTTP 4xx atau 5xx
-        if (!response.ok) {
-            recordRequestLog({
-                source,
-                statusText: `HTTP ${response.status}`,
-                statusKind: "Error",
-                durationMs,
-                detail: response.statusText || "Server respons failed",
-            });
-            const httpError = new Error(`Return server status HTTP ${response.status}.`);
-            httpError.isLogged = true;
-            throw httpError;
-        }
-
-        const data = await response.json();
-        recordRequestLog({
-            source,
-            statusText: `HTTP ${response.status}`,
-            statusKind: "ok",
-            durationMs,
-            detail: "data received",
-        });
-
-        return data;
-    } catch (error) {
-        if (error.isLogged) {
-            throw error;
-        }
-        const durationMs = Math.round(performance.now() - startTime);
-        
-        if (error?.name === "AbortError" && didTimeout) {
+    if (error?.name === "AbortError" && didTimeout) {
       recordRequestLog({
         source,
         statusText: "Waktu habis",
@@ -69,7 +72,7 @@ export async function fetchJsonWithTimeout(
         detail: `Melebihi ${timeoutMs / 1000} detik`,
       });
       throw new Error(
-        `Permintaan ke ${source} melewati batas waktu ${timeoutMs / 1000} detik.`
+        `Permintaan ke ${source} melewati batas waktu ${timeoutMs / 1000} detik.`,
       );
     }
 
@@ -103,11 +106,13 @@ export async function fetchJsonWithTimeout(
       durationMs,
       detail: error?.message || "Gangguan jaringan",
     });
-    throw new Error("Tidak dapat terhubung ke server. Periksa koneksi internet Anda.");
-    } finally {
-        clearTimeout(timeoutId);
-        signal?.removeEventListener("abort", onExternalAbort);
-    }
+    throw new Error(
+      "Tidak dapat terhubung ke server. Periksa koneksi internet Anda.",
+    );
+  } finally {
+    clearTimeout(timeoutId);
+    signal?.removeEventListener("abort", onExternalAbort);
+  }
 }
 
 export async function searchCities(query, { signal } = {}) {
@@ -116,19 +121,22 @@ export async function searchCities(query, { signal } = {}) {
     return [];
   }
 
-const params = new URLSearchParams({
+  const params = new URLSearchParams({
     name: cleaned,
     count: "6",
     language: "id",
     format: "json",
   });
 
-const data = await fetchJsonWithTimeout(`${GEOCODING_ENDPOINT}?${params.toString()}`, {
-    source: "Geocoding",
-    signal,
-  });
+  const data = await fetchJsonWithTimeout(
+    `${GEOCODING_ENDPOINT}?${params.toString()}`,
+    {
+      source: "Geocoding",
+      signal,
+    },
+  );
 
-return Array.isArray(data.results) ? data.results : [];
+  return Array.isArray(data.results) ? data.results : [];
 }
 
 export async function fetchWeather(location, { signal } = {}) {
@@ -167,16 +175,19 @@ export async function fetchWeather(location, { signal } = {}) {
     forecast_days: "7",
   });
 
-  const data = await fetchJsonWithTimeout(`${FORECAST_ENDPOINT}?${params.toString()}`, {
-    source: "Forecast",
-    signal,
-  });
+  const data = await fetchJsonWithTimeout(
+    `${FORECAST_ENDPOINT}?${params.toString()}`,
+    {
+      source: "Forecast",
+      signal,
+    },
+  );
 
   if (!data.current || !data.hourly || !data.daily) {
     throw new Error("Data prakiraan dari server tidak lengkap.");
   }
 
-return {
+  return {
     location,
     data,
     fetchedAt: new Date(),
@@ -202,17 +213,18 @@ export function getCurrentPositionAsync(options = {}) {
           detail: `${position.coords.latitude.toFixed(2)}, ${position.coords.longitude.toFixed(2)}`,
         });
         resolve(position);
-    },
-    (geoError) => {
+      },
+      (geoError) => {
         let message = "Gagal mendapatkan lokasi perangkat.";
         if (geoError.code === geoError.PERMISSION_DENIED) {
-          message = "Akses lokasi ditolak. Izinkan lokasi atau cari kota secara manual.";
+          message =
+            "Akses lokasi ditolak. Izinkan lokasi atau cari kota secara manual.";
         } else if (geoError.code === geoError.POSITION_UNAVAILABLE) {
           message = "Informasi lokasi perangkat sedang tidak tersedia.";
         } else if (geoError.code === geoError.TIMEOUT) {
           message = "Pencarian koordinat lokasi melewati batas waktu.";
         }
-    recordRequestLog({
+        recordRequestLog({
           source: "Geolocation",
           statusText: "Gagal",
           statusKind: geoError.code === geoError.TIMEOUT ? "timeout" : "error",
@@ -226,7 +238,7 @@ export function getCurrentPositionAsync(options = {}) {
         timeout: 10000,
         maximumAge: 300000,
         ...options,
-      }
+      },
     );
-});
+  });
 }

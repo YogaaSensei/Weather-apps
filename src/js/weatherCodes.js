@@ -27,7 +27,7 @@ const WMO_DESCRIPTIONS = {
   95: "Badai petir",
   96: "Badai petir dengan hujan es ringan",
   99: "Badai petir dengan hujan es lebat",
-}
+};
 
 const COMPASS_LABELS = [
   "Utara",
@@ -41,22 +41,22 @@ const COMPASS_LABELS = [
 ];
 
 export function getWeatherDescription(code) {
-    return WMO_DESCRIPTIONS[code] ?? "Condition unknown";
+  return WMO_DESCRIPTIONS[code] ?? "Condition unknown";
 }
 
 export function getWindDirectionLabel(degress) {
-    if (typeof degress !== "number" || Number.isNaN(degress)) {
-        return "-"
-    }
-    const normalized = ((degress % 360) + 360) % 360;
-    const index = Math.round(normalized / 45 ) % 8;
-    return COMPASS_LABELS[index];
+  if (typeof degress !== "number" || Number.isNaN(degress)) {
+    return "-";
+  }
+  const normalized = ((degress % 360) + 360) % 360;
+  const index = Math.round(normalized / 45) % 8;
+  return COMPASS_LABELS[index];
 }
 
 export function getUvCategory(uvIndex) {
-    if (typeof uvIndex !== "number" || Number.isNaN(uvIndex)) {
-        return "-"
-    }
+  if (typeof uvIndex !== "number" || Number.isNaN(uvIndex)) {
+    return "-";
+  }
   if (uvIndex < 3) return "Rendah";
   if (uvIndex < 6) return "Sedang";
   if (uvIndex < 8) return "Tinggi";

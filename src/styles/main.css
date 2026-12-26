@@ -99,7 +99,9 @@ a:focus-visible,
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   cursor: pointer;
-  transition: background-color var(--transition-fast), color var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .unit-btn + .unit-btn {
@@ -212,7 +214,9 @@ a:focus-visible,
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast),
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
     color var(--transition-fast);
 }
 

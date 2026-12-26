@@ -1,7 +1,7 @@
 const MAX_ENTRIES = 40;
 let entries = [];
 let nextId = 1;
-const listeners = new set();
+const listeners = new Set();
 
 function notifyListeners() {
   const snapshot = [...entries];
@@ -49,7 +49,7 @@ export function clearRequestLogs() {
   notifyListeners();
 }
 
-export function subcribeRequestLogs(listener) {
+export function subscribeRequestLogs(listener) {
   listeners.add(listener);
   listener([...entries]);
   return () => listeners.delete(listener);

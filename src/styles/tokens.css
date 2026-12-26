@@ -1,6 +1,3 @@
-/* hallmark, v2.0.0, theme: almanac, scope: app, genre: editorial */
-/* critique: Flat ledger surfaces, two rule weights, zero shadows or gradients, tabular mono numerals reserved for measurements and request logs. */
-
 :root {
   --color-paper: oklch(0.945 0.008 245);
   --color-sheet: oklch(0.985 0.004 245);
